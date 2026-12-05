@@ -1,0 +1,36 @@
+<div class="page-head"><h1>Знижки</h1></div>
+@if (ok()) { <div class="ok">{{ ok() }}</div> }
+@if (err()) { <div class="error">{{ err() }}</div> }
+<p class="muted">Знижка від 0 до 90%, значення 0 знімає знижку.</p>
+
+<table class="data-table">
+  <thead><tr><th>Арт.</th><th>Прикраса</th><th>Категорія</th><th>Зараз</th><th>Нова знижка, %</th><th></th></tr></thead>
+  <tbody>
+    @for (m of models(); track m.articul) {
+      <tr>
+        <td><strong>{{ m.articul }}</strong></td>
+        <td>{{ m.name }}</td>
+        <td>{{ m.catalog_name }}</td>
+        <td>
+          @if (m.discount_percent > 0) { <span class="sale" style="margin:0">−{{ m.discount_percent | number:'1.0-0' }}%</span> }
+          @else { <span class="muted">без знижки</span> }
+        </td>
+        <td><input type="number" min="0" max="90" style="width:90px" [(ngModel)]="draft[m.articul]"></td>
+        <td class="actions">
+          <button class="btn small" (click)="setModel(m, draft[m.articul])">Застосувати</button>
+          <button class="btn light small" (click)="setModel(m, 0)">Зняти</button>
+        </td>
+      </tr>
+    }
+  </tbody>
+</table>
+
+<div class="card form-card" style="margin-top:24px">
+  <h3>Знижка на всю категорію</h3>
+  <select [(ngModel)]="catalog_id">
+    <option [ngValue]="null">Оберіть категорію</option>
+    @for (c of cats(); track c.catalog_id) { <option [ngValue]="c.catalog_id">{{ c.catalog_name }}</option> }
+  </select>
+  <input type="number" min="0" max="90" placeholder="Відсоток (0-90)" [(ngModel)]="catPercent">
+  <button class="btn" [disabled]="catalog_id === null || catPercent === null" (click)="setCategory()">Застосувати до категорії</button>
+</div>

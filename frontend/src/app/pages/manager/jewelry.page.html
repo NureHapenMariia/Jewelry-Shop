@@ -1,0 +1,139 @@
+<div class="page-head">
+  <h1>Прикраси</h1>
+  <button class="btn" (click)="openNew()">+ Нова прикраса</button>
+</div>
+@if (ok()) { <div class="ok">{{ ok() }}</div> }
+@if (err()) { <div class="error">{{ err() }}</div> }
+
+@if (showForm()) {
+  <div class="card form-card">
+    <h3>{{ m.articul ? 'Редагування, арт. ' + m.articul : 'Нова прикраса' }}</h3>
+    <input placeholder="Назва *" [(ngModel)]="m.name">
+    <select [(ngModel)]="m.catalog_id">
+      <option [ngValue]="null">Категорія</option>
+      @for (c of cats(); track c.catalog_id) { <option [ngValue]="c.catalog_id">{{ c.catalog_name }}</option> }
+    </select>
+    <select [(ngModel)]="m.alloy_id">
+      <option [ngValue]="null">Сплав</option>
+      @for (a of alloys(); track a.alloy_id) { <option [ngValue]="a.alloy_id">{{ a.alloy_name }}</option> }
+    </select>
+    <input type="number" min="0" placeholder="Вартість роботи, ₴ *" [(ngModel)]="m.work_price">
+    <textarea rows="3" placeholder="Опис" [(ngModel)]="m.description"></textarea>
+    <div class="actions">
+      <button class="btn" (click)="save()">Зберегти</button>
+      <button class="btn light" (click)="showForm.set(false)">Скасувати</button>
+    </div>
+  </div>
+}
+
+<div class="toolbar">
+  <input class="grow" placeholder="Пошук за артикулом або назвою" [ngModel]="q()" (ngModelChange)="q.set($event)">
+</div>
+
+<table class="data-table">
+  <thead><tr><th>Арт.</th><th>Прикраса</th><th>Сплав</th><th>Робота</th><th>Знижка</th><th>В наявності</th><th></th></tr></thead>
+  <tbody>
+    @for (j of filtered(); track j.articul) {
+      <tr>
+        <td><strong>{{ j.articul }}</strong></td>
+        <td>
+          <div class="cell-with-thumb">
+            <div class="thumb" [style.background]="grad(j.articul)"></div>
+            <div><strong>{{ j.name }}</strong><div class="muted">{{ j.catalog_name }}</div></div>
+          </div>
+        </td>
+        <td>{{ j.alloy_name }}</td>
+        <td>{{ j.work_price | number:'1.0-0' }} ₴</td>
+        <td>@if (j.discount_percent > 0) { <span class="sale">−{{ j.discount_percent | number:'1.0-0' }}%</span> } @else { <span class="muted">—</span> }</td>
+        <td>{{ j.in_stock }}</td>
+        <td class="actions">
+          <button class="btn light small" (click)="openDetail(j)">Деталі</button>
+          <button class="btn light small" (click)="openEdit(j)">Редагувати</button>
+          <button class="btn danger small" (click)="remove(j)">Видалити</button>
+        </td>
+      </tr>
+    } @empty {
+      <tr><td colspan="7" class="muted">Нічого не знайдено</td></tr>
+    }
+  </tbody>
+</table>
+
+@if (opened(); as o) {
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <button class="modal-close" (click)="close()">✕</button>
+      <span class="tag">{{ o.catalog_name }} · {{ o.alloy_name }} · арт. {{ o.articul }}</span>
+      <h2>{{ o.name }}</h2>
+      <p class="muted">{{ o.description }}</p>
+
+      @if (detail(); as d) {
+        <div class="fn-box">
+          <span class="tag">З чого складається ціна</span>
+          <p>Ціна = вага × ціна грама сплаву + вартість роботи@if (d.discount_percent > 0) {, мінус знижка}</p>
+          <p>Сплав {{ d.alloy_name }}: <strong>{{ d.price_per_gram | number:'1.0-2' }} ₴ за грам</strong></p>
+          <p>Вартість роботи: <strong>{{ d.work_price | number:'1.0-0' }} ₴</strong></p>
+          @if (d.discount_percent > 0) {
+            <p>Знижка на модель: <strong>{{ d.discount_percent | number:'1.0-0' }}%</strong></p>
+          }
+        </div>
+
+        <h3>Екземпляри в наявності</h3>
+        @if (d.units.length) {
+          <table class="data-table">
+            <thead><tr><th>Розмір</th><th>Вага</th><th>Штрихкод</th><th>Сплав (вага × грам)</th><th>Робота</th><th>Ціна</th></tr></thead>
+            <tbody>
+              @for (u of d.units; track u.unit_id) {
+                <tr>
+                  <td>{{ u.size ?? '—' }}</td>
+                  <td>{{ u.weight }} г</td>
+                  <td class="muted">{{ u.barcode }}</td>
+                  <td>{{ u.weight }} × {{ d.price_per_gram | number:'1.0-2' }} = {{ alloyCost(u, d) | number:'1.0-0' }} ₴</td>
+                  <td>{{ d.work_price | number:'1.0-0' }} ₴</td>
+                  <td>
+                    @if (d.discount_percent > 0) { <span class="old-price" style="margin:0 6px 0 0">{{ u.base_price | number:'1.0-0' }} ₴</span> }
+                    <strong>{{ u.price | number:'1.0-0' }} ₴</strong>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        } @else { <p class="muted">Немає екземплярів у наявності</p> }
+      } @else { <p class="muted">Завантаження…</p> }
+
+      <div class="fn-box">
+        <span class="tag">Скалярна функція CountInStockByArticul</span>
+        <p>В наявності зараз: <strong>{{ stockCount() }}</strong></p>
+      </div>
+
+      <div class="fn-box">
+        <span class="tag">Таблична функція GetTopJewOrdersByArticul</span>
+        @if (topOrders().length) {
+          <table class="data-table">
+            <thead><tr><th>№ замовлення</th><th>Дата</th><th>Клієнт</th><th>Модель</th><th>К-сть</th><th>Інфо</th></tr></thead>
+            <tbody>
+              @for (t of topOrders(); track $index) {
+                <tr><td>{{ t.order_id ?? '—' }}</td><td>{{ t.order_date | date:'dd.MM.yyyy' }}</td><td>{{ t.customer_name }}</td>
+                    <td>{{ t.jewelry_name }}</td><td>{{ t.qty }}</td><td>{{ t.info }}</td></tr>
+              }
+            </tbody>
+          </table>
+        } @else { <p class="muted">Немає даних</p> }
+      </div>
+
+      <h3>Продажі (повʼязані таблиці)</h3>
+      @if (sales().length) {
+        <table class="data-table">
+          <thead><tr><th>№</th><th>Дата</th><th>Статус</th><th>Покупець</th><th>Розмір</th><th>Штрихкод</th><th>Ціна продажу</th></tr></thead>
+          <tbody>
+            @for (x of sales(); track x.unit_id) {
+              <tr><td>{{ x.order_id }}</td><td>{{ x.order_date | date:'dd.MM.yyyy' }}</td>
+                  <td><span [class]="'pill ' + x.order_status">{{ statusLabel(x.order_status) }}</span></td>
+                  <td>{{ x.customer }}</td><td>{{ x.size ?? '—' }}</td><td class="muted">{{ x.barcode }}</td>
+                  <td>{{ x.price_at_order | number:'1.0-0' }} ₴</td></tr>
+            }
+          </tbody>
+        </table>
+      } @else { <p class="muted">Продажів ще немає</p> }
+    </div>
+  </div>
+}

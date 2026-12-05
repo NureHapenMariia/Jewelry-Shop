@@ -1,0 +1,13 @@
+<div class="card auth-box">
+  <h2>{{ mode() === 'login' ? 'Вхід' : 'Реєстрація' }}</h2>
+  @if (mode() === 'register') {
+    <input placeholder="Імʼя" [(ngModel)]="f.user_name">
+    <input placeholder="Прізвище" [(ngModel)]="f.surname">
+    <input placeholder="Телефон" [(ngModel)]="f.phone">
+  }
+  <input placeholder="Email" [(ngModel)]="f.email">
+  <input type="password" placeholder="Пароль" [(ngModel)]="f.password">
+  @if (error()) { <div class="error">{{ error() }}</div> }
+  <button class="btn" (click)="submit()">{{ mode() === 'login' ? 'Увійти' : 'Створити акаунт' }}</button>
+  <a class="muted" (click)="toggle()">{{ mode() === 'login' ? 'Немає акаунта? Зареєструватися' : 'Вже є акаунт? Увійти' }}</a>
+</div>

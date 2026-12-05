@@ -3,7 +3,7 @@ function handleError(res, err) {
     return res.status(400).json({ message: err.message, source: 'database' });
   }
   console.error(err);
-  res.status(500).json({ message: 'Помилка сервера' });
+  res.status(500).json({ message: err.message});
 }
 
 module.exports = { handleError };

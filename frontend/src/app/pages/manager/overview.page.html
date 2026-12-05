@@ -1,0 +1,34 @@
+<div class="page-head"><h1>Доброго дня, {{ auth.session()?.name }}</h1></div>
+@if (stats(); as s) {
+  <div class="stat-grid">
+    <div class="stat"><span class="tag">Замовлення</span><strong>{{ s.orders_total }}</strong><span class="muted">за весь час</span></div>
+    <div class="stat"><span class="tag">В наявності</span><strong>{{ s.in_stock }}</strong><span class="muted">фізичних одиниць</span></div>
+    <div class="stat"><span class="tag">Нові заявки</span><strong>{{ s.new_orders }}</strong><span class="muted">потрібна увага</span></div>
+    <div class="stat"><span class="tag">Оборот</span><strong>{{ s.turnover | number:'1.0-0' }} ₴</strong><span class="muted">без скасованих</span></div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="page-head"><h3>Останні замовлення</h3><a routerLink="../orders" class="tag">Усі замовлення →</a></div>
+      @for (o of recent(); track o.order_id) {
+        <div class="row-line">
+          <span class="tag">№{{ o.order_id }}</span>
+          <div class="grow"><strong>{{ o.customer }}</strong><div class="muted">{{ o.order_date | date:'dd.MM.yyyy' }}</div></div>
+          <span [class]="'pill ' + o.order_status">{{ label(o.order_status) }}</span>
+          <strong>{{ o.total_sum | number:'1.0-0' }} ₴</strong>
+        </div>
+      } @empty { <p class="muted">Замовлень поки немає</p> }
+    </div>
+
+    <div class="card">
+      <h3>Сток за категоріями</h3>
+      @for (c of s.by_category; track c.catalog_name) {
+        <div class="row-line">
+          <span>{{ c.catalog_name }}</span>
+          <div class="bar-track"><div class="bar-fill" [style.width.%]="c.cnt / max() * 100"></div></div>
+          <strong>{{ c.cnt }}</strong>
+        </div>
+      }
+    </div>
+  </div>
+}

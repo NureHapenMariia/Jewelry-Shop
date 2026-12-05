@@ -1,0 +1,61 @@
+<div class="page-head">
+  <h1>Керування стоком</h1>
+  <button class="btn" (click)="openAdd()">+ Додати в сток</button>
+</div>
+@if (ok()) { <div class="ok">{{ ok() }}</div> }
+@if (err()) { <div class="error">{{ err() }}</div> }
+
+@if (showForm()) {
+  <div class="card form-card">
+    <h3>{{ editId() ? 'Редагування екземпляра #' + editId() : 'Новий екземпляр' }}</h3>
+    <input type="number" placeholder="Артикул *" [(ngModel)]="f.articul" [disabled]="editId() !== null">
+    <input type="number" placeholder="Розмір (необовʼязково)" [(ngModel)]="f.size">
+    <input type="number" placeholder="Вага, г *" [(ngModel)]="f.weight">
+    <input placeholder="Штрихкод (автоматично, якщо порожньо)" [(ngModel)]="f.barcode">
+    <div class="actions">
+      <button class="btn" (click)="save()">Зберегти</button>
+      <button class="btn light" (click)="showForm.set(false)">Скасувати</button>
+    </div>
+  </div>
+}
+
+<div class="toolbar">
+  <input class="grow" placeholder="Пошук: артикул, штрихкод або назва" [(ngModel)]="q" (ngModelChange)="load()">
+  <select [(ngModel)]="status" (ngModelChange)="load()">
+    <option value="">Усі статуси</option>
+    <option value="in_stock">В наявності</option>
+    <option value="reserved">Зарезервовано</option>
+    <option value="sold">Продано</option>
+  </select>
+</div>
+<p class="muted">Знайдено одиниць: {{ units().length }}</p>
+
+<table class="data-table">
+  <thead><tr><th>Артикул</th><th>Прикраса</th><th>Штрихкод</th><th>Розмір</th><th>Вага</th><th>Ціна</th><th>Статус</th><th></th></tr></thead>
+  <tbody>
+    @for (x of units(); track x.unit_id) {
+      <tr>
+        <td><strong>{{ x.articul }}</strong></td>
+        <td>
+          <div class="cell-with-thumb">
+            <div class="thumb" [style.background]="grad(x.articul)"></div>
+            <div><strong>{{ x.name }}</strong><div class="muted">{{ x.catalog_name }} · {{ x.alloy_name }}</div></div>
+          </div>
+        </td>
+        <td class="muted">{{ x.barcode }}</td>
+        <td>{{ x.size ?? '—' }}</td>
+        <td>{{ x.weight }} г</td>
+        <td>{{ x.price | number:'1.0-0' }} ₴</td>
+        <td><span [class]="'pill ' + x.status">{{ statusText[x.status] }}</span></td>
+        <td class="actions">
+          @if (x.status === 'in_stock') {
+            <button class="btn light small" (click)="openEdit(x)">Редагувати</button>
+            <button class="btn danger small" (click)="remove(x)">Видалити</button>
+          }
+        </td>
+      </tr>
+    } @empty {
+      <tr><td colspan="8" class="muted">Нічого не знайдено</td></tr>
+    }
+  </tbody>
+</table>

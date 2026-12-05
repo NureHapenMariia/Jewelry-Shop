@@ -1,0 +1,44 @@
+<a routerLink="/" class="muted">← До каталогу</a>
+@if (item(); as p) {
+  <div class="product">
+    <div class="pic" [style.background]="p.images.length ? 'url(' + p.images[0].url + ') center/cover' : grad(p.articul)"></div>
+    <div class="info">
+      <span class="tag">{{ p.catalog_name }} · {{ p.alloy_name }} · арт. {{ p.articul }}</span>
+      <h1>{{ p.name }}</h1>
+      <p>{{ p.description }}</p>
+      <p class="muted">Усього в наявності: <strong>{{ stock() }}</strong></p>
+
+      <h3>Розмір</h3>
+      <div class="sizes">
+        @for (s of p.sizes; track $index) {
+          <button class="size" [class.on]="idx() === $index" [disabled]="s.available === 0" (click)="select($index)">
+            {{ s.size ?? 'Один розмір' }}
+            <small>{{ s.available > 0 ? s.available + ' шт' : 'немає' }}</small>
+          </button>
+        }
+      </div>
+
+      @if (current(); as c) {
+        @if (c.available > 0) {
+          <p class="muted">Цього розміру в наявності: <strong>{{ c.available }} шт</strong>
+            @if (inCart() > 0) { · у кошику: {{ inCart() }} }</p>
+          @if (free().length > 0) {
+            <div class="price">{{ priceVaries() ? 'від ' : '' }}{{ free()[0].price | number:'1.0-0' }} ₴</div>
+            @if (auth.role() !== 'manager') {
+              <div class="buy">
+                <input type="number" min="1" [max]="free().length" [(ngModel)]="qty">
+                <button class="btn" (click)="add()">У кошик</button>
+              </div>
+            }
+          } @else {
+            <p class="muted">Усі екземпляри цього розміру вже у вашому кошику</p>
+          }
+        } @else {
+          <p class="muted">Цього розміру немає в наявності</p>
+        }
+      }
+    </div>
+  </div>
+} @else {
+  <p class="muted">Завантаження…</p>
+}

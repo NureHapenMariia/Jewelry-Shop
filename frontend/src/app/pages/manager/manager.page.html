@@ -1,0 +1,15 @@
+<div class="manager-layout">
+  <aside class="side">
+    <div class="brand">Кабінет <em>менеджера</em></div>
+    <nav>
+      <a routerLink="overview" routerLinkActive="on">Огляд</a>
+      <a routerLink="stock" routerLinkActive="on">Сток <span class="count">{{ stats()?.in_stock }}</span></a>
+      <a routerLink="jewelry" routerLinkActive="on">Прикраси</a>
+      <a routerLink="discount" routerLinkActive="on">Знижки</a>
+      <a routerLink="orders" routerLinkActive="on">Замовлення
+        @if (stats()?.new_orders) { <span class="count">{{ stats().new_orders }}</span> }</a>
+    </nav>
+    <div class="side-user">{{ auth.session()?.name }}<small>Менеджер</small></div>
+  </aside>
+  <section class="manager-content"><router-outlet /></section>
+</div>

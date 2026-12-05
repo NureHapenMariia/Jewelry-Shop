@@ -1,0 +1,31 @@
+<h1>Мої замовлення</h1>
+@if (!auth.isLoggedIn()) {
+  <p class="muted">Ви без акаунта: тут показані замовлення, оформлені в цьому браузері.</p>
+}
+@if (error()) { <div class="error">{{ error() }}</div> }
+
+@for (o of orders(); track o.order_id) {
+  <div class="card order">
+    <div class="page-head">
+      <span class="tag">Замовлення №{{ o.order_id }} · {{ o.order_date | date:'dd.MM.yyyy' }}</span>
+      <span [class]="'pill ' + o.order_status">{{ label(o.order_status) }}</span>
+    </div>
+    <div class="muted">{{ o.delivery_city }}, відділення {{ o.np_branch }} · {{ o.total_sum | number:'1.0-0' }} ₴</div>
+    <a class="tag link" (click)="toggle(o)">{{ open() === o.order_id ? 'Сховати склад' : 'Показати склад' }}</a>
+    @if (open() === o.order_id && detail(); as d) {
+      @for (i of d.items; track i.unit_id) {
+        <div class="line">
+          <span>{{ i.name }} (арт. {{ i.articul }}{{ i.size ? ', розмір ' + i.size : '' }})</span>
+          <span>{{ i.price_at_order | number:'1.0-0' }} ₴</span>
+        </div>
+      }
+    }
+    @if (o.order_status === 'new') {
+      <div><button class="btn light" (click)="cancel(o)">Скасувати замовлення</button></div>
+    } @else if (o.order_status === 'in_progress') {
+      <p class="muted">Замовлення вже в роботі, скасувати його не можна. Зверніться до менеджера.</p>
+    }
+  </div>
+} @empty {
+  <p class="muted">Замовлень поки немає</p>
+}

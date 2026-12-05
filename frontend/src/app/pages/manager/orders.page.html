@@ -1,0 +1,39 @@
+<div class="page-head"><h1>Вхідні замовлення</h1></div>
+@if (ok()) { <div class="ok">{{ ok() }}</div> }
+@if (err()) { <div class="error">{{ err() }}</div> }
+
+<div class="toolbar">
+  <select [(ngModel)]="filter" (ngModelChange)="load()">
+    <option value="">Усі статуси</option>
+    @for (s of statuses; track s) { <option [value]="s">{{ label(s) }}</option> }
+  </select>
+</div>
+
+@for (o of orders(); track o.order_id) {
+  <div class="card order">
+    <div class="page-head">
+      <span class="tag">Замовлення №{{ o.order_id }} · {{ o.order_date | date:'dd.MM.yyyy' }}</span>
+      <select [class]="'status-select ' + o.order_status" [ngModel]="o.order_status" (ngModelChange)="changeStatus(o, $event)">
+        @for (s of statuses; track s) { <option [value]="s">{{ label(s) }}</option> }
+      </select>
+    </div>
+    <h3>{{ o.customer }} @if (o.is_guest) { <span class="muted">(гість)</span> }</h3>
+    <div class="muted">{{ o.email }} · {{ o.phone }} · {{ o.delivery_city }}, відділення {{ o.np_branch }}</div>
+    <div class="muted">{{ o.total_sum | number:'1.0-0' }} ₴ · позицій: {{ o.items_count }}</div>
+    <a class="tag link" (click)="toggle(o.order_id)">{{ open() === o.order_id ? 'Сховати склад' : 'Показати склад' }}</a>
+
+    @if (open() === o.order_id && detail(); as d) {
+      <table class="data-table">
+        <thead><tr><th>Арт.</th><th>Назва</th><th>Сплав</th><th>Розмір</th><th>Вага</th><th>Штрихкод</th><th>Ціна</th></tr></thead>
+        <tbody>
+          @for (i of d.items; track i.unit_id) {
+            <tr><td>{{ i.articul }}</td><td>{{ i.name }}</td><td>{{ i.alloy_name }}</td><td>{{ i.size ?? '—' }}</td>
+                <td>{{ i.weight }} г</td><td class="muted">{{ i.barcode }}</td><td>{{ i.price_at_order | number:'1.0-0' }} ₴</td></tr>
+          }
+        </tbody>
+      </table>
+    }
+  </div>
+} @empty {
+  <p class="muted">Замовлень немає</p>
+}

@@ -1,0 +1,36 @@
+<h1>Кошик</h1>
+@if (doneId()) {
+  <div class="ok">Замовлення №{{ doneId() }} оформлено. Менеджер звʼяжеться з вами за email або телефоном.</div>
+  <a class="btn" routerLink="/">До каталогу</a>
+} @else if (auth.role() === 'manager') {
+  <div class="error">Менеджер не може оформлювати замовлення.</div>
+} @else if (cart.count() === 0) {
+  <p class="muted">Кошик порожній. <a routerLink="/" class="tag">Перейти до каталогу</a></p>
+} @else {
+  <div class="cart-layout">
+    <div class="card">
+      @for (i of cart.items(); track i.unit_id) {
+        <div class="line">
+          <div><strong>{{ i.name }}</strong>
+            <div class="muted">арт. {{ i.articul }}{{ i.size ? ' · розмір ' + i.size : '' }}</div></div>
+          <div>{{ i.price | number:'1.0-0' }} ₴ <button class="btn light small" (click)="cart.remove(i.unit_id)">✕</button></div>
+        </div>
+      }
+      <div class="line total"><span>Разом</span><strong>{{ cart.total() | number:'1.0-0' }} ₴</strong></div>
+    </div>
+
+    <div class="card form-card">
+      <h3>Дані для замовлення</h3>
+      @if (!auth.isLoggedIn()) {
+        <p class="muted">Можна без реєстрації: вкажіть контакти. <a routerLink="/auth" class="tag">Увійти</a></p>
+      }
+      <input placeholder="Імʼя та прізвище" [(ngModel)]="f.contact_name">
+      <input placeholder="Email" [(ngModel)]="f.contact_email">
+      <input placeholder="Телефон" [(ngModel)]="f.contact_phone">
+      <input placeholder="Місто" [(ngModel)]="f.delivery_city">
+      <input placeholder="Відділення Нової пошти (номер)" [(ngModel)]="f.np_branch">
+      @if (error()) { <div class="error">{{ error() }}</div> }
+      <button class="btn" [disabled]="busy()" (click)="submit()">Оформити замовлення</button>
+    </div>
+  </div>
+}

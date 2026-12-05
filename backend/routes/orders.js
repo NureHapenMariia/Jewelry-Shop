@@ -4,7 +4,6 @@ const {authRequired, requireRole, optionalAuth } = require('../auth');
 const {handleError} = require('../utils.js');
 
 const router = express.Router();
-router.use(authRequired);
 
 router.post('/', optionalAuth, async (req, res) => {
   try {
@@ -25,6 +24,45 @@ router.post('/', optionalAuth, async (req, res) => {
       .input('user_id', sql.Int, req.user ? req.user.user_id : null)
       .execute('CreateOrder');
     res.status(201).json(r.recordset[0]);
+  } catch (err) { handleError(res, err); }
+});
+
+// пошук замовлення гостя: потрібні номер І email
+router.post('/track', async (req, res) => {
+  try {
+    const { order_id, email } = req.body;
+    if (!Number.isInteger(Number(order_id)) || !email)
+      return res.status(400).json({ message: 'Вкажіть номер замовлення та email' });
+
+    const pool = await poolPromise;
+    const o = await pool.request()
+      .input('id', sql.Int, Number(order_id))
+      .input('email', sql.NVarChar(100), String(email).trim())
+      .query(`SELECT order_id, order_date, order_status, total_sum, delivery_city, np_branch,
+                     contact_name, contact_email, contact_phone
+              FROM Orders WHERE order_id = @id AND contact_email = @email`);
+    if (!o.recordset.length)
+      return res.status(404).json({ message: 'Замовлення з таким номером і email не знайдено' });
+
+    const items = await pool.request().input('id', sql.Int, Number(order_id)).query(`
+      SELECT oi.unit_id, ju.size, j.articul, j.name, oi.price_at_order
+      FROM Order_items oi
+      JOIN Jewelry_units ju ON oi.unit_id = ju.unit_id
+      JOIN Jewelry j ON ju.articul = j.articul
+      WHERE oi.order_id = @id`);
+    res.json({ ...o.recordset[0], items: items.recordset });
+  } catch (err) { handleError(res, err); }
+});
+
+// скасування замовлення гостем
+router.post('/track/cancel', async (req, res) => {
+  try {
+    const pool = await poolPromise;
+    await pool.request()
+      .input('order_id', sql.Int, Number(req.body.order_id))
+      .input('email', sql.NVarChar(100), String(req.body.email || '').trim())
+      .execute('CancelOrder');
+    res.json({ message: 'Замовлення скасовано' });
   } catch (err) { handleError(res, err); }
 });
 
@@ -49,14 +87,14 @@ router.get('/stats', requireRole('manager'), async (req, res) => {
         (SELECT COUNT(*) FROM Jewelry_units WHERE status = 'in_stock') AS in_stock,
         (SELECT COUNT(*) FROM Orders WHERE order_status = 'new') AS new_orders,
         (SELECT ISNULL(SUM(total_sum), 0) FROM Orders
-          WHERE order_status NOT IN ('cancelled', 'rejected')) AS turnover`);
+          WHERE order_status NOT IN ('cancelled')) AS turnover`);
     const byCat = await pool.request().query(`
       SELECT c.catalog_name, COUNT(ju.unit_id) AS cnt
       FROM Catalog c
       LEFT JOIN Jewelry j ON j.catalog_id = c.catalog_id
       LEFT JOIN Jewelry_units ju ON ju.articul = j.articul AND ju.status = 'in_stock'
       GROUP BY c.catalog_id, c.catalog_name ORDER BY c.catalog_name`);
-    res.json({ totals: totals.recordset[0], by_category: byCat.recordset });
+    res.json({ ...totals.recordset[0], by_category: byCat.recordset });
   } catch (err) { handleError(res, err); }
 });
 
@@ -119,6 +157,21 @@ router.patch('/:id/status', requireRole('manager'), async (req, res) => {
       .execute('UpdateOrderStatus');
     res.json({ message: 'Статус оновлено' });
   } catch (err) { handleError(res, err); }
+});
+
+router.post('/:id/cancel', requireRole('customer'), async (req, res) => {
+    try {
+        const id = Number(req.params.id);
+        const pool = await poolPromise;
+        const r = await pool.request()
+            .input('id', sql.Int, id)
+            .input('uid', sql.Int, req.user.user_id)
+            .query(`UPDATE Orders SET order_status = 'cancelled'
+                    WHERE order_id = @id AND user_id = @uid AND order_status = 'new'`);
+        if (r.rowsAffected[0] === 0)
+            return res.status(400).json({ message: 'Не вдалося скасувати замовлення' });
+        res.json({ message: 'Скасовано' });
+    } catch (err) { handleError(res, err); }
 });
 
 module.exports = router;

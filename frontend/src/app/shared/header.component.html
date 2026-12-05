@@ -1,0 +1,17 @@
+<header class="site-header">
+  <a routerLink="/" class="logo">ZERNO</a>
+  <nav>
+    <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Каталог</a>
+    @if (auth.role() !== 'manager') { <a routerLink="/my-orders" routerLinkActive="active">Мої замовлення</a> }
+    @if (auth.role() === 'manager') { <a routerLink="/manager" routerLinkActive="active">Кабінет менеджера</a> }
+  </nav>
+  <div class="header-right">
+    @if (auth.role() !== 'manager') { <a routerLink="/cart">Кошик ({{ cart.count() }})</a> }
+    @if (auth.isLoggedIn()) {
+      <span class="muted">{{ auth.session()?.name }}</span>
+      <button class="btn light" (click)="logout()">Вийти</button>
+    } @else {
+      <a routerLink="/auth" class="btn">Увійти</a>
+    }
+  </div>
+</header>

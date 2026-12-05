@@ -1,0 +1,31 @@
+  <div class="filter-row">
+    <select [(ngModel)]="f.alloy_id" (ngModelChange)="load()">
+      <option [ngValue]="null">Усі сплави</option>
+      @for (a of alloys(); track a.alloy_id) { <option [ngValue]="a.alloy_id">{{ a.alloy_name }}</option> }
+    </select>
+    <select [(ngModel)]="f.sort" (ngModelChange)="applySort()">
+      <option value="">За замовчуванням</option>
+      <option value="price_asc">Спочатку дешевші</option>
+      <option value="price_desc">Спочатку дорожчі</option>
+      <option value="name">За назвою</option>
+    </select>
+    <label><input type="checkbox" [(ngModel)]="f.available" (ngModelChange)="load()"> Лише в наявності</label>
+    <input placeholder="Пошук прикраси" [(ngModel)]="f.q" (ngModelChange)="load()">
+  </div>
+
+@if (error()) { <div class="error">{{ error() }}</div> }
+<div class="grid">
+  @for (i of items(); track i.articul) {
+    <a class="item" [routerLink]="['/jewelry', i.articul]">
+      <div class="pic" [style.background]="i.image ? 'url(' + i.image + ') center/cover' : grad(i.articul)">
+        <span class="badge">{{ i.in_stock }} шт</span>
+      </div>
+      <div class="item-meta"><span class="tag">{{ i.catalog_name }}</span><span class="tag">{{ i.alloy_name }}</span></div>
+      <h3>{{ i.name }}</h3>
+      <p class="muted">{{ i.description }}</p>
+      <strong>{{ i.price_from !== null ? (i.price_from | number:'1.0-0') + ' ₴' : 'Немає в наявності' }}</strong>
+    </a>
+  } @empty {
+    <p class="muted">Нічого не знайдено</p>
+  }
+</div>

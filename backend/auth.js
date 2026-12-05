@@ -6,58 +6,69 @@ const { poolPromise, sql } = require('./db');
 const router = express.Router();
 
 router.post('/register', async (req, res) => {
-    const { username, password } = req.body;
-    if (!username || !password) {
-        return res.status(400).json({ message: 'Username and password are required' });
+    try {
+        const { user_name, surname, phone, email, password } = req.body;
+        if (!email || !password || !user_name || !surname)
+            return res.status(400).json({ message: 'Заповніть усі обовʼязкові поля' });
+
+        const pool = await poolPromise;
+        const exists = await pool.request()
+            .input('email', sql.VarChar(100), email)
+            .query('SELECT user_id FROM Users WHERE email = @email');
+        if (exists.recordset.length > 0)
+            return res.status(400).json({ message: 'Користувач з таким email вже існує' });
+
+        const hash = await bcrypt.hash(password, 10);
+        await pool.request()
+            .input('user_name', sql.NVarChar(50), user_name)
+            .input('surname', sql.NVarChar(50), surname)
+            .input('email', sql.VarChar(100), email)
+            .input('phone', sql.VarChar(20), phone || null)
+            .input('hash', sql.VarChar(255), hash)
+            .query(`INSERT INTO Users (role, user_name, surname, email, phone, password_hash)
+                    VALUES ('customer', @user_name, @surname, @email, @phone, @hash)`);
+
+        const linked = await pool.request()
+            .input('email', sql.NVarChar(100), email.trim())
+            .query(`UPDATE Orders
+                    SET user_id = (SELECT user_id FROM Users WHERE email = @email)
+                    WHERE user_id IS NULL AND contact_email = @email`);
+
+        res.status(201).json({ message: 'Акаунт створено', linked: linked.rowsAffected[0] });
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: err.message });
     }
-
-    const pool = await poolPromise;
-    const exists = await pool.request()
-        .input('email', sql.VarChar, email)
-        .query('SELECT * FROM Users WHERE email = @email');
-
-    if (exists.recordset.length > 0) {
-        return res.status(400).json({ message: 'User already exists' });
-    }
-
-    const hash = await bcrypt.hash(password, 10);
-    await pool.request()
-        .input('username', sql.VarChar, username)
-        .input('surname', sql.VarChar(50), surname)
-        .input('email', sql.VarChar(100), email)
-        .input('hash', sql.VarChar(255), hash)
-        .query(`INSERT INTO Users (role, user_name, surname, email, password_hash)
-                VALUES ('customer', @user_name, @surname, @email, @hash)`);
-    res.status(201).json({ message: 'User registered successfully' });
 });
 
 router.post('/login', async (req, res) => {
     const { email, password } = req.body;
+    if (!email || !password)
+        return res.status(400).json({ message: 'Email and password are required' });
+
     const pool = await poolPromise;
     const result = await pool.request()
         .input('email', sql.VarChar, email)
         .query('SELECT * FROM Users WHERE email = @email');
     const user = result.recordset[0];
 
-    if (!email || !password) {
-        return res.status(400).json({ message: 'Email and password are required' });
-    }
-
-    if (!user) {
-        return res.status(400).json({ message: 'Invalid email or password' });
-    }
+    if (!user)
+        return res.status(400).json({ message: 'Невірний email або пароль' });
 
     const isMatch = await bcrypt.compare(password, user.password_hash);
-    if (!isMatch) {
-        return res.status(400).json({ message: 'Invalid email or password' });
-    }
+    if (!isMatch)
+        return res.status(400).json({ message: 'Невірний email або пароль' });
 
-    const token = jwt.sign({ id: user.id, email: user.email }, process.env.JWT_SECRET, { expiresIn: '1h' });
-    res.json({ token });
+    const token = jwt.sign(
+        { user_id: user.user_id, email: user.email, role: user.role },
+        process.env.JWT_SECRET,
+        { expiresIn: '8h' }
+    );
+    res.json({ token, role: user.role, name: user.user_name + ' ' + user.surname });
 });
 
 function authRequired(req, res, next) {
-    const header = req.headers.authorization || ''
+    const header = req.headers.authorization || '';
     const token = header.replace('Bearer ', '');
     try {
         req.user = jwt.verify(token, process.env.JWT_SECRET);
@@ -70,7 +81,9 @@ function authRequired(req, res, next) {
 router.get('/me', authRequired, async (req, res) => {
     try {
         const pool = await poolPromise;
-        const result = await pool.request().input('id', sql.Int, req.user.id).query('SELECT id, email, role FROM Users WHERE id = @id');
+        const result = await pool.request()
+            .input('id', sql.Int, req.user.user_id)
+            .query('SELECT user_id, user_name, surname, email, role, phone FROM Users WHERE user_id = @id');
         res.json(result.recordset[0]);
     } catch (err) {
         console.error(err);
@@ -92,11 +105,11 @@ function optionalAuth(req, res, next) {
     if (token) {
         try {
             req.user = jwt.verify(token, process.env.JWT_SECRET);
-        } catch { 
-            return res.status(401).json({ message: 'Сесія завершилась, увійдіть знову' }); 
+        } catch {
+            return res.status(401).json({ message: 'Сесія завершилась, увійдіть знову' });
         }
     }
-    next()
+    next();
 }
 
 module.exports = { router, authRequired, requireRole, optionalAuth };
